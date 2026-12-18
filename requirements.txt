@@ -1,0 +1,14 @@
+numpy
+pandas
+scikit-learn
+matplotlib
+joblib
+flask
+flask-socketio
+eventlet
+python-dotenv
+mysql-connector-python
+
+# Optional: Raspberry Pi 5 hardware-only dependencies (uncomment on Pi)
+# smbus2
+# mpu9250-jmdev
