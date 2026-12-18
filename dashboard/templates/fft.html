@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>FFT Analysis - All Sensors</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.1/socket.io.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        nav { margin-bottom: 20px; }
+        nav a { margin-right: 14px; text-decoration: none; color: #0056b3; font-weight: bold; }
+        .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        canvas { background: #f9f9f9; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="/">Live Plot</a>
+        <a href="/ffttd">Time Domain</a>
+        <a href="/fft">FFT Spectrum</a>
+        <a href="/recorddata">Recorded Data</a>
+        <a href="/readdatabytype">RAW / FFT / TD</a>
+        <a href="/classification">Classification</a>
+    </nav>
+
+    <h2>FFT Spectrum Analysis (X, Y, Z) - Sensors 1 to 4</h2>
+    <div class="chart-grid">
+        <div><h3>Sensor 1 (FL)</h3><canvas id="fftChart0"></canvas></div>
+        <div><h3>Sensor 2 (FR)</h3><canvas id="fftChart1"></canvas></div>
+        <div><h3>Sensor 3 (RL)</h3><canvas id="fftChart2"></canvas></div>
+        <div><h3>Sensor 4 (RR)</h3><canvas id="fftChart3"></canvas></div>
+    </div>
+
+    <script>
+        const socket = io();
+        const fftCharts = [];
+
+        function createFFTChart(ctx) {
+            return new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'X Axis', borderColor: 'red', data: [], fill: false },
+                        { label: 'Y Axis', borderColor: 'green', data: [], fill: false },
+                        { label: 'Z Axis', borderColor: 'blue', data: [], fill: false }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    animation: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Frequency (Hz)' } },
+                        y: { title: { display: true, text: 'Magnitude' } }
+                    }
+                }
+            });
+        }
+
+        for (let i = 0; i < 4; i++) {
+            const ctx = document.getElementById(`fftChart${i}`).getContext('2d');
+            fftCharts.push(createFFTChart(ctx));
+
+            socket.on(`fft_data_${i}`, function(data) {
+                fftCharts[i].data.labels = data.freqs.map(f => Number(f).toFixed(2));
+                fftCharts[i].data.datasets[0].data = data.x;
+                fftCharts[i].data.datasets[1].data = data.y;
+                fftCharts[i].data.datasets[2].data = data.z;
+                fftCharts[i].update('none');
+            });
+        }
+    </script>
+</body>
+</html>

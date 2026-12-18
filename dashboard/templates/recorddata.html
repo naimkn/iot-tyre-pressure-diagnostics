@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Recorded Sensor Data</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        nav { margin-bottom: 20px; }
+        nav a { margin-right: 14px; text-decoration: none; color: #0056b3; font-weight: bold; }
+        .controls { margin-bottom: 20px; }
+        button.sensor-btn { margin-right: 5px; padding: 8px 12px; border: none; background: #eee; cursor: pointer; border-radius: 5px; }
+        button.sensor-btn.active { background: #007bff; color: white; }
+        input[type="datetime-local"] { margin-right: 10px; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="/">Live Plot</a>
+        <a href="/ffttd">Time Domain</a>
+        <a href="/fft">FFT Spectrum</a>
+        <a href="/recorddata">Recorded Data</a>
+        <a href="/readdatabytype">RAW / FFT / TD</a>
+        <a href="/classification">Classification</a>
+    </nav>
+
+    <h2>Recorded Sensor Data</h2>
+    <div class="controls">
+        <div>
+            <strong>Select Sensor:</strong>
+            <button class="sensor-btn active" data-sensor="1">Sensor 1 (FL)</button>
+            <button class="sensor-btn" data-sensor="2">Sensor 2 (FR)</button>
+            <button class="sensor-btn" data-sensor="3">Sensor 3 (RL)</button>
+            <button class="sensor-btn" data-sensor="4">Sensor 4 (RR)</button>
+        </div>
+        <br>
+        <div>
+            <label for="start">From:</label>
+            <input type="datetime-local" id="start">
+            <label for="end">To:</label>
+            <input type="datetime-local" id="end">
+            <button onclick="loadData()">Load Data</button>
+        </div>
+    </div>
+
+    <canvas id="chart" width="1000" height="400"></canvas>
+
+    <script>
+        let selectedSensor = 1;
+
+        document.querySelectorAll('.sensor-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.sensor-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                selectedSensor = this.getAttribute('data-sensor');
+            });
+        });
+
+        const chart = new Chart(document.getElementById('chart').getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'X', borderColor: 'red', data: [], fill: false, pointRadius: 2 },
+                    { label: 'Y', borderColor: 'green', data: [], fill: false, pointRadius: 2 },
+                    { label: 'Z', borderColor: 'blue', data: [], fill: false, pointRadius: 2 }
+                ]
+            },
+            options: {
+                responsive: true,
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { title: { display: true, text: 'Timestamp' } },
+                    y: { title: { display: true, text: 'Acceleration (g)' } }
+                }
+            }
+        });
+
+        function loadData() {
+            const start = document.getElementById('start').value.replace('T', ' ');
+            const end = document.getElementById('end').value.replace('T', ' ');
+            const params = new URLSearchParams({ sensor: selectedSensor, start, end });
+
+            fetch(`/api/recorddata?${params.toString()}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) { alert(data.error); return; }
+                    chart.data.labels = data.timestamps;
+                    chart.data.datasets[0].data = data.x;
+                    chart.data.datasets[1].data = data.y;
+                    chart.data.datasets[2].data = data.z;
+                    chart.update();
+                })
+                .catch(err => console.error(err));
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MPU-9250 Live Data - 4 Sensors</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.1/socket.io.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        nav { margin-bottom: 20px; }
+        nav a { margin-right: 14px; text-decoration: none; color: #0056b3; font-weight: bold; }
+        .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .chart-box { border: 1px solid #ccc; border-radius: 8px; padding: 15px; background: #f9f9f9; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="/">Live Plot</a>
+        <a href="/ffttd">Time Domain</a>
+        <a href="/fft">FFT Spectrum</a>
+        <a href="/recorddata">Recorded Data</a>
+        <a href="/readdatabytype">RAW / FFT / TD</a>
+        <a href="/classification">Classification</a>
+    </nav>
+
+    <h2>MPU-9250 Accelerometer Live Plot (4 Sensors)</h2>
+    <div class="grid-container">
+        <div class="chart-box"><h3>Sensor 1 (FL)</h3><canvas id="chart0" width="400" height="250"></canvas></div>
+        <div class="chart-box"><h3>Sensor 2 (FR)</h3><canvas id="chart1" width="400" height="250"></canvas></div>
+        <div class="chart-box"><h3>Sensor 3 (RL)</h3><canvas id="chart2" width="400" height="250"></canvas></div>
+        <div class="chart-box"><h3>Sensor 4 (RR)</h3><canvas id="chart3" width="400" height="250"></canvas></div>
+    </div>
+
+    <script>
+        const socket = io();
+        const maxDataPoints = 100;
+        const charts = [];
+        const dataBuffers = [];
+
+        for (let i = 0; i < 4; i++) {
+            const ctx = document.getElementById(`chart${i}`).getContext('2d');
+            charts[i] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'X', borderColor: 'red', data: [], fill: false },
+                        { label: 'Y', borderColor: 'green', data: [], fill: false },
+                        { label: 'Z', borderColor: 'blue', data: [], fill: false }
+                    ]
+                },
+                options: {
+                    animation: false,
+                    responsive: true,
+                    scales: {
+                        x: { title: { display: true, text: 'Sample' } },
+                        y: { min: -2, max: 2, title: { display: true, text: 'Acceleration (g)' } }
+                    }
+                }
+            });
+            dataBuffers[i] = { labels: [], x: [], y: [], z: [], sample: 0 };
+
+            socket.on(`accel_data_${i}`, function(msg) {
+                const buf = dataBuffers[i];
+                buf.sample++;
+                buf.labels.push(buf.sample);
+                buf.x.push(msg.x);
+                buf.y.push(msg.y);
+                buf.z.push(msg.z);
+
+                if (buf.labels.length > maxDataPoints) {
+                    buf.labels.shift();
+                    buf.x.shift();
+                    buf.y.shift();
+                    buf.z.shift();
+                }
+
+                charts[i].data.labels = buf.labels;
+                charts[i].data.datasets[0].data = buf.x;
+                charts[i].data.datasets[1].data = buf.y;
+                charts[i].data.datasets[2].data = buf.z;
+                charts[i].update('none');
+            });
+        }
+    </script>
+</body>
+</html>

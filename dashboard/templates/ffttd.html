@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Time-Domain Vibration - All Sensors</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.1/socket.io.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        nav { margin-bottom: 20px; }
+        nav a { margin-right: 14px; text-decoration: none; color: #0056b3; font-weight: bold; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .chart-container { border: 1px solid #ccc; padding: 12px; border-radius: 6px; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="/">Live Plot</a>
+        <a href="/ffttd">Time Domain</a>
+        <a href="/fft">FFT Spectrum</a>
+        <a href="/recorddata">Recorded Data</a>
+        <a href="/readdatabytype">RAW / FFT / TD</a>
+        <a href="/classification">Classification</a>
+    </nav>
+
+    <h2>Time-Domain Vibration (X, Y, Z) - All Sensors</h2>
+    <div class="grid" id="chartGrid"></div>
+
+    <script>
+        const socket = io();
+        const charts = [];
+        const maxPoints = 100;
+        const labelsMap = ['Sensor 1 (FL)', 'Sensor 2 (FR)', 'Sensor 3 (RL)', 'Sensor 4 (RR)'];
+        const chartGrid = document.getElementById('chartGrid');
+
+        for (let i = 0; i < 4; i++) {
+            const div = document.createElement('div');
+            div.className = 'chart-container';
+            div.innerHTML = `<h4>${labelsMap[i]}</h4><canvas id="td${i}"></canvas>`;
+            chartGrid.appendChild(div);
+
+            const ctx = document.getElementById(`td${i}`).getContext('2d');
+            const data = {
+                labels: [],
+                datasets: [
+                    { label: 'X', borderColor: 'red', data: [], fill: false },
+                    { label: 'Y', borderColor: 'green', data: [], fill: false },
+                    { label: 'Z', borderColor: 'blue', data: [], fill: false }
+                ]
+            };
+
+            const chart = new Chart(ctx, {
+                type: 'line',
+                data: data,
+                options: {
+                    animation: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Sample' } },
+                        y: { min: -2, max: 2, title: { display: true, text: 'Acceleration (g)' } }
+                    }
+                }
+            });
+
+            charts.push({ chart, data, sample: 0 });
+
+            socket.on(`td_data_${i}`, function(msg) {
+                const entry = charts[i];
+                entry.sample++;
+                entry.data.labels.push(entry.sample);
+                entry.data.datasets[0].data.push(msg.x);
+                entry.data.datasets[1].data.push(msg.y);
+                entry.data.datasets[2].data.push(msg.z);
+
+                if (entry.data.labels.length > maxPoints) {
+                    entry.data.labels.shift();
+                    entry.data.datasets.forEach(ds => ds.data.shift());
+                }
+
+                entry.chart.update('none');
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Tyre Pressure Classification</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.1/socket.io.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; color: #333; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        nav { margin-bottom: 20px; text-align: center; }
+        nav a { margin: 0 10px; text-decoration: none; color: #0056b3; font-weight: bold; }
+        h1 { color: #0056b3; text-align: center; }
+        #classification-output { background: #e9e9e9; padding: 15px; border-radius: 5px; min-height: 120px; max-height: 400px; overflow-y: auto; border: 1px solid #ccc; }
+        .log-entry { margin-bottom: 6px; font-size: 0.95em; }
+        .prediction-ideal { color: #1b7e2c; font-weight: bold; }
+        .prediction-moderate { color: #c77700; font-weight: bold; }
+        .prediction-severe { color: #c62828; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <nav>
+            <a href="/">Live Plot</a>
+            <a href="/ffttd">Time Domain</a>
+            <a href="/fft">FFT Spectrum</a>
+            <a href="/recorddata">Recorded Data</a>
+            <a href="/readdatabytype">RAW / FFT / TD</a>
+            <a href="/classification">Classification</a>
+        </nav>
+
+        <h1>Real-Time Tyre Pressure Classification</h1>
+        <p>Live multi-class Decision Tree predictions (Class 0: Ideal; Classes 1–8: Under-inflated):</p>
+        <div id="classification-output"></div>
+    </div>
+
+    <script>
+        const socket = io();
+        const output = document.getElementById('classification-output');
+
+        const classLabels = {
+            '0': 'Class 0 - Ideal Pressure',
+            '1': 'Class 1 - Front-Left Moderate Under-Inflation',
+            '2': 'Class 2 - Front-Left Severe Under-Inflation',
+            '3': 'Class 3 - Front-Right Moderate Under-Inflation',
+            '4': 'Class 4 - Front-Right Severe Under-Inflation',
+            '5': 'Class 5 - Rear-Left Moderate Under-Inflation',
+            '6': 'Class 6 - Rear-Left Severe Under-Inflation',
+            '7': 'Class 7 - Rear-Right Moderate Under-Inflation',
+            '8': 'Class 8 - Rear-Right Severe Under-Inflation'
+        };
+
+        socket.on('classification_result', function(data) {
+            const pred = String(data.prediction);
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+
+            if (pred === '0') {
+                entry.classList.add('prediction-ideal');
+            } else if (['1', '3', '5', '7'].includes(pred)) {
+                entry.classList.add('prediction-moderate');
+            } else {
+                entry.classList.add('prediction-severe');
+            }
+
+            const label = classLabels[pred] || `Class ${pred}`;
+            entry.textContent = `[${data.timestamp}] Prediction: ${label}`;
+            output.prepend(entry);
+
+            while (output.children.length > 50) {
+                output.removeChild(output.lastChild);
+            }
+        });
+    </script>
+</body>
+</html>
